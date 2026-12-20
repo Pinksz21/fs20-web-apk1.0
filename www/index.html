@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>FS 20 Web Prototype</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1d2b1f; font-family: system-ui, sans-serif; color: #fff; }
+    #hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; gap: 8px; flex-wrap: wrap; z-index: 10; }
+    .pill { background: rgba(0,0,0,0.65); padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+    #actions { position: fixed; bottom: 20px; left: 12px; right: 12px; display: flex; gap: 10px; justify-content: center; z-index: 10; }
+    button { border: 0; border-radius: 12px; padding: 14px 18px; font-size: 15px; font-weight: 700; background: #4caf50; color: #0d1b0f; }
+    button.sec { background: #f9a825; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div class="pill" id="money">Dinheiro: R$ 1000</div>
+    <div class="pill" id="crops">Colheita: 0</div>
+    <div class="pill" id="stage">Solo: Vazio</div>
+  </div>
+  <div id="actions">
+    <button id="btn-plant">Plantar (R$ 100)</button>
+    <button class="sec" id="btn-harvest">Colher</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+    const SAVE_KEY = 'fs20_v3_save';
+    const state = Object.assign({ money: 1000, crops: 0, stage: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x6fa8dc);
+    const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 7, 10);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x3d5c36, 1.1));
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x4b3621 }));
+    ground.position.y = -0.25;
+    scene.add(ground);
+
+    const plant = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.4, 2.2), new THREE.MeshStandardMaterial({ color: 0x7cb342 }));
+    plant.position.y = 0.2;
+    scene.add(plant);
+
+    const moneyEl = document.getElementById('money');
+    const cropsEl = document.getElementById('crops');
+    const stageEl = document.getElementById('stage');
+
+    function syncUI() {
+      const labels = ['Vazio', 'A crescer', 'Pronto'];
+      moneyEl.textContent = `Dinheiro: R$ ${state.money}`;
+      cropsEl.textContent = `Colheita: ${state.crops}`;
+      stageEl.textContent = `Solo: ${labels[state.stage] || 'Vazio'}`;
+      plant.visible = state.stage > 0;
+      plant.scale.y = state.stage === 2 ? 2.4 : 0.8;
+      plant.position.y = state.stage === 2 ? 0.5 : 0.2;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    }
+
+    document.getElementById('btn-plant').onclick = () => {
+      if (state.stage === 0 && state.money >= 100) {
+        state.money -= 100;
+        state.stage = 1;
+        syncUI();
+      }
+    };
+
+    document.getElementById('btn-harvest').onclick = () => {
+      if (state.stage === 2) {
+        state.crops += 1;
+        state.money += 250;
+        state.stage = 0;
+        syncUI();
+      }
+    };
+
+    setInterval(() => {
+      if (state.stage === 1) { state.stage = 2; syncUI(); }
+    }, 4000);
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    syncUI();
+    (function loop() { requestAnimationFrame(loop); renderer.render(scene, camera); })();
+  </script>
+</body>
+</html>
